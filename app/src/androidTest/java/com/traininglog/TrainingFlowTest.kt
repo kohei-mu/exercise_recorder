@@ -1,6 +1,7 @@
 package com.traininglog
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,7 +54,11 @@ class TrainingFlowTest {
         click(text(R.string.back))
         see(text(R.string.totals, 3L, 30L))
         click(text(R.string.history))
-        click(text(R.string.open_selected, today.display()))
+        val openDay = hasText(text(R.string.open_selected, today.display())) and hasClickAction()
+        rule.waitUntilAtLeastOneExists(openDay, timeoutMillis = 15_000)
+        rule.onNode(openDay).performScrollTo().assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        see(text(R.string.daily_record))
         see(text(R.string.actual_reps, "10 / 10 / 10"))
         click(text(R.string.reuse_day))
         rule.onNode(hasText(text(R.string.copy_date)) and hasSetTextAction())
