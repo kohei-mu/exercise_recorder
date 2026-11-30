@@ -3,7 +3,6 @@ package com.traininglog
 import android.content.Context
 import android.net.Uri
 import android.util.AtomicFile
-import androidx.room.withTransaction
 import java.io.File
 import java.io.InputStreamReader
 import java.nio.charset.CodingErrorAction
@@ -105,11 +104,11 @@ object BackupCodec {
             require(date.year in 1..9999 && date.toString() == it.date && (it.note?.length ?: 0) <= 1000)
         }
         data.workoutExercises.forEach {
-            require(it.exerciseId in exercises && it.workoutDayId in days && it.position in 0 until Int.MAX_VALUE)
+            require(it.exerciseId in exercises && it.workoutDayId in days && it.position >= 0)
             requirePlan(it.plannedReps)
         }
         data.workoutSets.forEach {
-            require(it.workoutExerciseId in cards && it.position in 0 until Long.MAX_VALUE && it.reps in 1..9999)
+            require(it.workoutExerciseId in cards && it.position >= 0 && it.reps in 1..9999)
         }
         require(data.workoutSets.groupingBy { it.workoutExerciseId }.eachCount().values.all { it <= 999 })
         require(data.recordDrafts.map { it.workoutExerciseId }.toSet() == cards)
@@ -117,11 +116,26 @@ object BackupCodec {
         data.templates.forEach { require(it.name == it.name.trim() && it.name.length in 1..80) }
         require(data.templateExercises.map { it.templateId }.toSet() == templates)
         data.templateExercises.forEach {
-            require(it.exerciseId in exercises && it.position in 0 until Int.MAX_VALUE)
+            require(it.exerciseId in exercises && it.position >= 0)
             requirePlan(it.plannedReps)
         }
     }
 }
+
+// Leave ordinary gaps intact and reclaim space for appending when imported positions are near the limit.
+private fun Records.withSafePositions(): Records = copy(
+    workoutExercises = workoutExercises.groupBy { it.workoutDayId }.values.flatMap { cards ->
+        if (cards.any { it.position >= Int.MAX_VALUE - 999 }) {
+            cards.sortedWith(compareBy({ it.position }, { it.id }))
+                .mapIndexed { position, card -> card.copy(position = position) }
+        } else cards
+    },
+    workoutSets = workoutSets.groupBy { it.workoutExerciseId }.values.flatMap { sets ->
+        if (sets.any { it.position >= Long.MAX_VALUE - 999 }) {
+            sets.sortedBy { it.position }.mapIndexed { position, set -> set.copy(position = position.toLong()) }
+        } else sets
+    }
+)
 
 class BackupManager(context: Context, private val repository: TrainingRepository) {
     private val resolver = context.contentResolver
@@ -168,6 +182,7 @@ class BackupManager(context: Context, private val repository: TrainingRepository
         repository.writeLock.withLock {
             withContext(Dispatchers.IO) {
                 BackupCodec.validate(value)
+                val records = value.data.withSafePositions()
                 recoverLocked()
                 val pending = RestoreJournal(id(), value.settings)
                 val stream = journal.startWrite()
@@ -179,18 +194,18 @@ class BackupManager(context: Context, private val repository: TrainingRepository
                     throw exception
                 }
                 afterJournal()
-                repository.db.withTransaction {
+                repository.writeRecordsLocked {
                     with(repository.dao) {
                         clearDays()
                         clearTemplates()
                         clearExercises()
-                        value.data.exercises.forEach { put(it) }
-                        value.data.workoutDays.forEach { put(it) }
-                        value.data.workoutExercises.forEach { put(it) }
-                        insertSets(value.data.workoutSets)
-                        value.data.recordDrafts.forEach { put(it) }
-                        value.data.templates.forEach { put(it) }
-                        insertTemplateCards(value.data.templateExercises)
+                        records.exercises.forEach { put(it) }
+                        records.workoutDays.forEach { put(it) }
+                        records.workoutExercises.forEach { put(it) }
+                        insertSets(records.workoutSets)
+                        records.recordDrafts.forEach { put(it) }
+                        records.templates.forEach { put(it) }
+                        insertTemplateCards(records.templateExercises)
                         put(RestoreMarker(operation = pending.operation))
                     }
                 }

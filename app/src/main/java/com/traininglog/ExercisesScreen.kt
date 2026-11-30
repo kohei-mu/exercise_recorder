@@ -120,8 +120,7 @@ fun AddScreen(model: TrainingViewModel, nav: NavHostController, history: History
     }
     if (creating) ExerciseForm(null, { creating = false }) { name, category, note, reps, sets ->
         model.run {
-            val exercise = saveExercise(null, name, category, note, reps, sets)
-            val card = add(date, exercise, settings)
+            val card = createAndAdd(date, name, category, note, reps, sets, settings)
             creating = false
             nav.record(card)
         }
@@ -159,7 +158,7 @@ fun CopyDialog(model: TrainingViewModel, history: History, source: Map<String, L
     val parsed = runCatching { LocalDate.parse(dateText) }.getOrNull()
     val date = parsed?.takeIf { it <= today && it.year in 1..9999 && it != excludedDate }
     val target = if (date == null) emptyList() else history.byDate[date].orEmpty()
-    val edited = replace && target.any { it.exercise.id in source && it.draft?.manuallyEdited == true }
+    val edited = replace && target.any { it.exercise.id in source && history.drafts[it.card.id]?.manuallyEdited == true }
     val archived = source.keys.any { history.exercises[it]?.archived == true && target.none { row -> row.exercise.id == it } }
     AlertDialog(close, title = { Text(stringResource(R.string.copy_to_plan)) }, text = {
         Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {

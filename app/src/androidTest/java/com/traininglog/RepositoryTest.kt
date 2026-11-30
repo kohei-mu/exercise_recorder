@@ -8,8 +8,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -40,7 +44,7 @@ class RepositoryTest {
     private suspend fun create(name: String = "Squat") = repo.saveExercise(null, name, "", "", null, null)
     private suspend fun history() = History(db.dao().snapshot())
     private suspend fun row(card: String) = history().cards.single { it.card.id == card }
-    private suspend fun draft(card: String) = requireNotNull(row(card).draft)
+    private suspend fun draft(card: String) = requireNotNull(db.dao().draft(card))
     private suspend fun complete(card: String, values: List<Int>? = null) =
         repo.complete(card, draft(card).id, values)
 
@@ -169,6 +173,88 @@ class RepositoryTest {
         assertEquals(decoded.data, history().records)
         assertEquals(decoded.settings, store.values.first())
         assertEquals(7, draft(card).currentReps)
+    }
+
+    @Test fun reusingPreviousPlanRequiresConsentForTheLatestDraft() = runBlocking {
+        val card = repo.add(date, create(), Settings())
+        val displayed = draft(card)
+        assertFalse(displayed.manuallyEdited)
+        repo.counter(card, displayed.id, 1, true)
+
+        val edited = draft(card)
+        val existing = row(card).card.plannedReps
+        val previous = listOf(12, 8)
+        assertFalse(repo.plan(card, previous, remainingOnly = true))
+        assertEquals(edited, draft(card))
+        assertEquals(existing, row(card).card.plannedReps)
+
+        assertTrue(repo.plan(card, previous, remainingOnly = true, discard = true))
+        assertEquals(previous, row(card).card.plannedReps)
+        assertEquals(12, draft(card).currentReps)
+        assertFalse(draft(card).manuallyEdited)
+    }
+
+    @Test fun creatingExerciseAndAddingItToTheDayIsAtomic() = runBlocking {
+        zone = ZoneId.of("America/Los_Angeles")
+        val failure = runCatching {
+            repo.createAndAdd(date, "Squat", "", "", null, null, Settings())
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(Records.Empty, db.dao().snapshot())
+
+        val card = repo.createAndAdd(repo.today(), "Squat", "", "", null, null, Settings())
+        assertEquals("Squat", row(card).exercise.name)
+        assertEquals(listOf(10, 10, 10), row(card).card.plannedReps)
+        assertEquals(10, draft(card).currentReps)
+    }
+
+    @Test fun restoringLargePositionsPreservesOrderAndAllowsNewRecords() = runBlocking {
+        val card = repo.add(date, create(), Settings())
+        assertTrue(complete(card, listOf(7, 12)).saved)
+        val snapshot = db.dao().snapshot()
+        val sets = db.dao().cardSets(card)
+        val imported = snapshot.copy(
+            workoutExercises = listOf(snapshot.workoutExercises.single().copy(position = Int.MAX_VALUE)),
+            workoutSets = listOf(sets[1].copy(position = Long.MAX_VALUE), sets[0].copy(position = Long.MAX_VALUE - 1))
+        )
+        val file = Backup(1, clock.instant().toString(), "1.0", imported, Settings())
+        backup.restore(BackupCodec.decode(BackupCodec.encode(file)))
+
+        val another = repo.add(date, create("Push-up"), Settings())
+        assertEquals(1, row(another).card.position)
+        repeat(2) { assertTrue(complete(card).saved) }
+        assertEquals(listOf(7, 12, 10, 10), row(card).actual)
+        assertEquals(listOf(0L, 1L, 2L, 3L), row(card).sets.map { it.position })
+        val exported = file.copy(data = db.dao().snapshot())
+        assertEquals(exported, BackupCodec.decode(BackupCodec.encode(exported)))
+    }
+
+    @Test fun draftUpdatesReuseTheHistoryIndexAndSetCompletionRefreshesIt() = runBlocking {
+        val card = repo.add(date, create(), Settings())
+        val snapshots = Channel<History>(Channel.UNLIMITED)
+        val collection = launch { repo.history.collect { snapshots.send(it) } }
+        suspend fun nextMatching(predicate: (History) -> Boolean): History = withTimeout(5000) {
+            var snapshot = snapshots.receive()
+            while (!predicate(snapshot)) snapshot = snapshots.receive()
+            snapshot
+        }
+        try {
+            val initial = nextMatching { it.drafts[card]?.currentReps == 10 }
+            val draft = initial.drafts.getValue(card)
+            repo.counter(card, draft.id, 1, true)
+            val edited = nextMatching { it.drafts[card]?.currentReps == 11 }
+            assertSame(initial.cards, edited.cards)
+            assertSame(initial.activity, edited.activity)
+
+            assertTrue(repo.complete(card, draft.id).saved)
+            val completed = nextMatching { it.activity[date]?.sets == 1L }
+            assertNotSame(edited.cards, completed.cards)
+            assertEquals(11L, completed.activity.getValue(date).reps)
+            assertNotEquals(draft.id, completed.drafts.getValue(card).id)
+        } finally {
+            collection.cancelAndJoin()
+            snapshots.close()
+        }
     }
 
     @Test fun persistentDatabaseReopensWithDraftT02T08() = runBlocking {

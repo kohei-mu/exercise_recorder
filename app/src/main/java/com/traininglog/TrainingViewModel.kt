@@ -20,7 +20,7 @@ class TrainingViewModel(application: Application) : AndroidViewModel(application
     private val database = Room.databaseBuilder(application, TrainingDatabase::class.java, "training.db").build()
     val repository = TrainingRepository(database, store)
     val backup = BackupManager(application, repository)
-    val history = repository.records.map(::History).flowOn(Dispatchers.Default).retryReads()
+    val history = repository.history.flowOn(Dispatchers.Default).retryReads()
         .stateIn(viewModelScope, SharingStarted.Lazily, History(Records.Empty))
     val settings = store.values.retryReads().stateIn(viewModelScope, SharingStarted.Lazily, Settings())
     val today = MutableStateFlow(repository.today())

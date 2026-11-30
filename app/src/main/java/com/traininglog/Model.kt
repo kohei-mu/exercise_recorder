@@ -118,24 +118,39 @@ data class Totals(val sets: Long = 0, val reps: Long = 0, val exercises: Long = 
 }
 
 data class CardRecord(val card: WorkoutExercise, val exercise: Exercise, val date: LocalDate,
-                      val sets: List<WorkoutSet>, val draft: RecordDraft?) {
+                      val sets: List<WorkoutSet>) {
     val reps = sets.sumOf { it.reps.toLong() }
     val actual = sets.map { it.reps }
 }
 
-class History(val records: Records) {
-    val exercises = records.exercises.associateBy { it.id }
-    private val dates = records.workoutDays.associate { it.id to LocalDate.parse(it.date) }
-    private val sets = records.workoutSets.groupBy { it.workoutExerciseId }
-    private val drafts = records.recordDrafts.associateBy { it.workoutExerciseId }
-    val cards = records.workoutExercises.map {
-        CardRecord(it, exercises.getValue(it.exerciseId), dates.getValue(it.workoutDayId),
-            sets[it.id].orEmpty().sortedBy(WorkoutSet::position), drafts[it.id])
-    }.sortedWith(compareBy({ it.card.position }, { it.card.id }))
-    val byDate = cards.groupBy { it.date }
-    val byExercise = cards.groupBy { it.exercise.id }
-    val activity = byDate.mapValues { (_, rows) -> totals(rows) }.filterValues { it.sets > 0 }
-    val activeDays = activity.keys.sorted()
+class History private constructor(val records: Records, private val index: Index) {
+    constructor(records: Records) : this(records, Index(records))
+
+    val exercises = index.exercises
+    val cards = index.cards
+    val byDate = index.byDate
+    val byExercise = index.byExercise
+    val activity = index.activity
+    val activeDays = index.activeDays
+    val drafts = records.recordDrafts.associateBy { it.workoutExerciseId }
+
+    internal fun withDrafts(drafts: List<RecordDraft>): History =
+        History(records.copy(recordDrafts = drafts), index)
+
+    private class Index(records: Records) {
+        val exercises = records.exercises.associateBy { it.id }
+        private val dates = records.workoutDays.associate { it.id to LocalDate.parse(it.date) }
+        private val sets = records.workoutSets.groupBy { it.workoutExerciseId }
+        val cards = records.workoutExercises.map {
+            CardRecord(it, exercises.getValue(it.exerciseId), dates.getValue(it.workoutDayId),
+                sets[it.id].orEmpty().sortedBy(WorkoutSet::position))
+        }.sortedWith(compareBy({ it.card.position }, { it.card.id }))
+        val byDate = cards.groupBy { it.date }
+        val byExercise = cards.groupBy { it.exercise.id }
+        val activity = byDate.mapValues { (_, rows) -> totals(rows) }.filterValues { it.sets > 0 }
+        val activeDays = activity.keys.sorted()
+    }
+
     fun previous(exercise: String, before: LocalDate) =
         byExercise[exercise].orEmpty().filter { it.date < before && it.sets.isNotEmpty() }.maxByOrNull { it.date }
     fun menu(date: LocalDate) = byDate[date].orEmpty().filter { it.sets.isNotEmpty() }

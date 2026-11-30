@@ -22,8 +22,8 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun RecordScreen(model: TrainingViewModel, history: History, settings: Settings, row: CardRecord) {
-    val draft = row.draft ?: return
     val card = row.card
+    val draft = history.drafts[card.id] ?: return
     val previous = history.previous(row.exercise.id, row.date)?.actual.orEmpty()
     val haptic = LocalHapticFeedback.current
     var dialog by rememberSaveable(card.id) { mutableStateOf("") }
@@ -157,11 +157,15 @@ fun RecordScreen(model: TrainingViewModel, history: History, settings: Settings,
             model.run { plan(card.id, values) }
             close()
         }
-        "previous", "previousConfirm" -> Confirm(stringResource(R.string.reuse_previous),
-            if (dialog == "previousConfirm") stringResource(R.string.discard_previous)
-            else stringResource(R.string.replace_with_previous), close) {
-            model.run { plan(card.id, previous, remainingOnly = true, discard = true) }
-            close()
+        "previous", "previousConfirm" -> {
+            val discard = dialog == "previousConfirm"
+            val message = if (discard) R.string.discard_previous else R.string.replace_with_previous
+            Confirm(stringResource(R.string.reuse_previous), stringResource(message), close) {
+                model.run {
+                    if (plan(card.id, previous, remainingOnly = true, discard = discard)) close()
+                    else dialog = "previousConfirm"
+                }
+            }
         }
         "bulkConfirm" -> Confirm(stringResource(R.string.bulk_record), stringResource(R.string.discard_bulk), close) {
             model.run { resetDraft(card.id, draft.id) }
