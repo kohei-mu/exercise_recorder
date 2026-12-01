@@ -24,13 +24,17 @@ jobs:
       - name: Run JVM tests, lint and build the APK
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Name the debug APK
+        id: apk
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/training-log-debug-$(date -u +%Y%m%d)-${GITHUB_SHA:0:7}.apk"
-      - uses: actions/upload-artifact@v4
+          apk_path="dist/training-log-debug-$(date -u +%Y%m%d)-${GITHUB_SHA:0:7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk_path"
+          printf 'path=%s\n' "$apk_path" >> "$GITHUB_OUTPUT"
+      - name: Upload the debug APK directly
+        uses: actions/upload-artifact@v7
         with:
-          name: training-log-debug
-          path: dist/*.apk
+          path: ${{ steps.apk.outputs.path }}
+          archive: false
           if-no-files-found: error
 
   instrumented:
