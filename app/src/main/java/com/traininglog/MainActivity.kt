@@ -67,8 +67,7 @@ private fun TrainingApp(model: TrainingViewModel, systemBars: (Boolean) -> Unit)
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(model) {
         for (notice in model.notices) {
-            val args = notice.label?.let { listOf(locale.getString(it)) } ?: notice.args
-            snackbar.showSnackbar(locale.getString(notice.resource, *args.toTypedArray()))
+            snackbar.showSnackbar(locale.getString(notice.resource, *notice.args.toTypedArray()))
         }
     }
     val tabs = listOf("home" to stringResource(R.string.home), "exercises" to stringResource(R.string.exercises),

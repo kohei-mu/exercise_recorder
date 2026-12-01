@@ -62,7 +62,6 @@
     <string name="move_up">上へ</string>
     <string name="move_down">下へ</string>
     <string name="plan_only">予定のみ</string>
-    <string name="plan_celebration">予定のセットがすべて完了しました！</string>
     <string name="edit_plan">予定を変更</string>
     <string name="this_year">今年</string>
     <string name="today_results">今日の実績</string>
@@ -136,7 +135,6 @@
     <string name="exercise_details">種目詳細</string>
     <string name="lifetime">累計</string>
     <string name="stats">統計</string>
-    <string name="streak_title">継続の記録</string>
     <string name="edit">編集</string>
     <string name="next_day">翌日</string>
     <string name="next_month">翌月</string>
@@ -153,7 +151,7 @@
     <string name="week_start">週の開始曜日</string>
     <string name="edit_week_goal">週間活動日目標（0で無効）</string>
     <string name="past_30_days">過去30日</string>
-    <string name="animations">達成アニメーション</string>
+    <string name="animations">週間目標の進捗アニメーション</string>
     <string name="achievements">達成実績</string>
     <string name="close">閉じる</string>
     <string name="add_exercise_action">＋ 種目を追加</string>
@@ -190,9 +188,7 @@
     <string name="badge_sets_500">500セット</string>
     <string name="badge_sets_1000">1000セット</string>
     <string name="badge_streak_7">7日連続</string>
-    <string name="badge_earned">達成実績を獲得：%1$s</string>
     <string name="activity_count">活動日 %1$d 日</string>
-    <string name="streaks">現在 %1$d 日 · 最長 %2$d 日</string>
     <string name="badge_complete">✓ %1$s</string>
     <string name="badge_progress">%1$s · %2$d / %3$d</string>
     <string name="daily_best">1日の最高：%1$d回</string>

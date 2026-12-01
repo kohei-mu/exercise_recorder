@@ -57,13 +57,13 @@ class RepositoryTest {
         assertEquals(listOf(10, 10, 10), row(card).card.plannedReps)
         assertTrue(history().activity.isEmpty())
         repo.plan(card, listOf(15, 15, 10))
-        repeat(3) { assertTrue(complete(card).saved) }
+        repeat(3) { assertTrue(complete(card)) }
         assertEquals(40L, row(card).reps)
         assertEquals(1, intensity(history().activity.getValue(start).sets, Metric.SETS))
         val today = repo.add(date, exercise, Settings())
         assertEquals(listOf(15, 15, 10), row(today).card.plannedReps)
         assertFalse(date in history().activity)
-        assertTrue(complete(card).saved)
+        assertTrue(complete(card))
         assertEquals(4, row(card).sets.size)
         assertEquals(3, row(card).card.plannedReps.size)
     }
@@ -80,7 +80,7 @@ class RepositoryTest {
         assertEquals(11, draft(card).currentReps)
         val one = async { repo.complete(card, token) }
         val two = async { repo.complete(card, token) }
-        assertEquals(1, listOf(one.await(), two.await()).count { it.saved })
+        assertEquals(1, listOf(one.await(), two.await()).count { saved -> saved })
         assertEquals(listOf(11), row(card).actual)
         assertEquals(0, draft(card).currentReps)
         assertEquals(Mode.COUNTER, draft(card).mode)
@@ -91,10 +91,10 @@ class RepositoryTest {
         repo.plan(card, listOf(15, 15, 10))
         assertTrue(runCatching { complete(card, listOf(15, 0, 10)) }.isFailure)
         assertTrue(row(card).actual.isEmpty())
-        val first = complete(card)
-        assertEquals(listOf("first_day"), first.earned)
+        assertTrue(complete(card))
+        assertTrue(badges(history(), date).first().earned)
         assertEquals(listOf(15, 10), row(card).card.plannedReps.drop(row(card).sets.size))
-        assertTrue(complete(card, listOf(15, 10)).goal)
+        assertTrue(complete(card, listOf(15, 10)))
         assertEquals(40L, row(card).reps)
         val ordered = row(card).sets
         repo.editSet(ordered[1].id, null)
@@ -104,7 +104,8 @@ class RepositoryTest {
         row(card).sets.forEach { repo.editSet(it.id, null) }
         assertTrue(history().activity.isEmpty())
         assertFalse(badges(history(), date).first().earned)
-        assertFalse(complete(card, listOf(12, 11, 10)).goal)
+        assertTrue(complete(card, listOf(12, 11, 10)))
+        assertTrue(badges(history(), date).first().earned)
     }
 
     @Test fun uniqueDaysWeeksTimeZonesAndFutureT16T18T26T29() = runBlocking {
@@ -210,7 +211,7 @@ class RepositoryTest {
 
     @Test fun restoringLargePositionsPreservesOrderAndAllowsNewRecords() = runBlocking {
         val card = repo.add(date, create(), Settings())
-        assertTrue(complete(card, listOf(7, 12)).saved)
+        assertTrue(complete(card, listOf(7, 12)))
         val snapshot = db.dao().snapshot()
         val sets = db.dao().cardSets(card)
         val imported = snapshot.copy(
@@ -222,7 +223,7 @@ class RepositoryTest {
 
         val another = repo.add(date, create("Push-up"), Settings())
         assertEquals(1, row(another).card.position)
-        repeat(2) { assertTrue(complete(card).saved) }
+        repeat(2) { assertTrue(complete(card)) }
         assertEquals(listOf(7, 12, 10, 10), row(card).actual)
         assertEquals(listOf(0L, 1L, 2L, 3L), row(card).sets.map { it.position })
         val exported = file.copy(data = db.dao().snapshot())
@@ -246,7 +247,7 @@ class RepositoryTest {
             assertSame(initial.cards, edited.cards)
             assertSame(initial.activity, edited.activity)
 
-            assertTrue(repo.complete(card, draft.id).saved)
+            assertTrue(repo.complete(card, draft.id))
             val completed = nextMatching { it.activity[date]?.sets == 1L }
             assertNotSame(edited.cards, completed.cards)
             assertEquals(11L, completed.activity.getValue(date).reps)

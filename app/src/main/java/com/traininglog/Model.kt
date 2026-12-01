@@ -39,7 +39,8 @@ data class WorkoutDay(
 )
 data class WorkoutExercise(
     @PrimaryKey val id: String, val workoutDayId: String, val exerciseId: String,
-    val position: Int, val plannedReps: List<Int>, val goalCelebrated: Boolean,
+    val position: Int, val plannedReps: List<Int>,
+    val goalCelebrated: Boolean, // Retained for compatibility with existing records and backups.
     val createdAt: Long, val updatedAt: Long
 )
 
@@ -183,16 +184,6 @@ fun intensity(value: Long, metric: Metric): Int {
     return thresholds.count { value >= it }
 }
 
-fun currentStreak(days: Set<LocalDate>, today: LocalDate): Int {
-    var day = if (today in days) today else today.minusDays(1)
-    var count = 0
-    while (day in days) {
-        count++
-        day = day.minusDays(1)
-    }
-    return count
-}
-
 fun longestStreak(days: List<LocalDate>): Int {
     var previous: LocalDate? = null
     var run = 0
@@ -211,10 +202,7 @@ data class Badge(val key: String, val value: Long, val target: Long) {
 
 fun badges(history: History, today: LocalDate): List<Badge> {
     val days = history.activeDays.filter { it <= today }
-    return badges(days, days.sumOf { history.activity.getValue(it).sets })
-}
-
-internal fun badges(days: List<LocalDate>, sets: Long): List<Badge> {
+    val sets = days.sumOf { history.activity.getValue(it).sets }
     return listOf(1, 7, 30, 100).map {
         Badge(if (it == 1) "first_day" else "days_$it", days.size.toLong(), it.toLong())
     } + listOf(100, 500, 1000).map {

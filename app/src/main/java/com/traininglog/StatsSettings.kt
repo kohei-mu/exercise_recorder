@@ -14,7 +14,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-fun badgeLabelResource(key: String): Int = when (key) {
+private fun badgeLabelResource(key: String): Int = when (key) {
     "first_day" -> R.string.badge_first_day
     "days_7" -> R.string.badge_days_7
     "days_30" -> R.string.badge_days_30
@@ -43,7 +43,6 @@ fun StatsScreen(history: History, settings: Settings, today: LocalDate, initialE
     val filtered = cards.filter { selected.isEmpty() || it.exercise.id == selected }
     val exercise = history.exercises[selected]
     val activity = filtered.groupBy { it.date }
-    val allDays = history.activeDays.filter { it <= today }
     Page {
         if (exercise != null) Heading(exercise.name)
         Choices(stringResource(R.string.period), period, Period.entries, { it.title() }) { period = it }
@@ -66,8 +65,6 @@ fun StatsScreen(history: History, settings: Settings, today: LocalDate, initialE
                 }
             }
             Panel {
-                Heading(stringResource(R.string.streak_title))
-                Text(stringResource(R.string.streaks, currentStreak(allDays.toSet(), today), longestStreak(allDays)))
                 Heading(stringResource(R.string.achievements))
                 badges(history, today).forEach {
                     val label = stringResource(badgeLabelResource(it.key))

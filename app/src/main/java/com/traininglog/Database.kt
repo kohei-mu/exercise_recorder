@@ -12,8 +12,6 @@ class Converters {
 @Entity
 data class RestoreMarker(@PrimaryKey val slot: Int = 0, val operation: String)
 
-data class DaySetCount(val date: String, val sets: Long)
-
 @Dao
 interface TrainingDao {
     @Query("SELECT * FROM Exercise ORDER BY id") suspend fun exercises(): List<Exercise>
@@ -47,14 +45,6 @@ interface TrainingDao {
         ORDER BY s.position
     """)
     suspend fun previous(exercise: String, before: String): List<WorkoutSet>
-
-    @Query("""
-        SELECT d.date, COUNT(*) AS sets
-        FROM WorkoutSet s JOIN WorkoutExercise c ON c.id = s.workoutExerciseId
-        JOIN WorkoutDay d ON d.id = c.workoutDayId
-        WHERE d.date <= :today GROUP BY d.date
-    """)
-    suspend fun activityCounts(today: String): List<DaySetCount>
 
     @Upsert suspend fun put(value: Exercise)
     @Upsert suspend fun put(value: WorkoutDay)

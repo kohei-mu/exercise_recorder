@@ -42,6 +42,7 @@ class TrainingFlowTest {
         see("Squat")
         click(text(R.string.complete_set))
         see(text(R.string.set_done, 1, 10))
+        rule.onNodeWithText("達成実績を獲得", substring = true).assertDoesNotExist()
         click(text(R.string.bulk_record))
         see(text(R.string.plan_review, 2, "10 / 10"))
         click(text(R.string.cancel))
@@ -49,6 +50,8 @@ class TrainingFlowTest {
         click(text(R.string.bulk_record))
         click(text(R.string.confirm))
         see(text(R.string.card_progress, 3, 3, 30L))
+        see(text(R.string.plan_achieved))
+        rule.onNodeWithText("予定のセットがすべて完了しました！").assertDoesNotExist()
 
         click(text(R.string.back))
         click(text(R.string.back))
@@ -68,6 +71,7 @@ class TrainingFlowTest {
         click(text(R.string.back))
         click(text(R.string.stats))
         see(text(R.string.activity_count, 1))
+        rule.onNodeWithText("継続の記録").assertDoesNotExist()
         see(text(R.string.badge_complete, text(R.string.badge_first_day)))
     }
 }

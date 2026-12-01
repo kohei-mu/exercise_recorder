@@ -32,11 +32,9 @@ class RulesTest {
         assertEquals(listOf(5, 6), replaceRemaining(listOf(15), emptyList(), listOf(5, 6)))
     }
 
-    @Test fun streakRemainsThroughTodayAndExpiresTomorrowT28() {
+    @Test fun longestStreakCountsConsecutiveDays() {
         val today = LocalDate.parse("2024-03-02")
         val days = (1L..3L).map { today.minusDays(it) }
-        assertEquals(3, currentStreak(days.toSet(), today))
-        assertEquals(0, currentStreak(days.toSet(), today.plusDays(1)))
         assertEquals(3, longestStreak(days + today.plusDays(2)))
     }
 

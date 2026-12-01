@@ -53,7 +53,6 @@ class SettingsStore(context: Context) {
 
 class DuplicateExercise(val archived: Boolean) : IllegalArgumentException()
 data class CopyResult(val added: Int, val replaced: Int, val skipped: Int, val excluded: Int)
-data class Completion(val saved: Boolean, val goal: Boolean = false, val earned: List<String> = emptyList())
 
 class TrainingRepository(
     private val db: TrainingDatabase,
@@ -201,8 +200,8 @@ class TrainingRepository(
     }
 
     suspend fun complete(cardId: String, draftId: String, bulk: List<Int>? = null,
-                         discard: Boolean = false, expectedCount: Int? = null): Completion = write {
-        val draft = dao.draft(cardId)?.takeIf { it.id == draftId } ?: return@write Completion(false)
+                         discard: Boolean = false, expectedCount: Int? = null): Boolean = write {
+        val draft = dao.draft(cardId)?.takeIf { it.id == draftId } ?: return@write false
         val card = requireNotNull(dao.card(cardId))
         val date = LocalDate.parse(dao.date(card.workoutDayId))
         checkDate(date)
@@ -212,10 +211,6 @@ class TrainingRepository(
         val values = bulk ?: listOf(draft.currentReps)
         requirePlan(values)
         require(values.isNotEmpty() && actual.size + values.size <= 999)
-        val counts = dao.activityCounts(today().toString())
-        val days = counts.map { LocalDate.parse(it.date) }
-        val total = counts.sumOf { it.sets }
-        val before = badges(days, total).filter { it.earned }.map { it.key }.toSet()
         val lastPosition = actual.lastOrNull()?.position ?: -1L
         require(lastPosition < Long.MAX_VALUE - values.size)
         val start = lastPosition + 1
@@ -223,13 +218,8 @@ class TrainingRepository(
             WorkoutSet(id(), cardId, start + index, reps, now(), draft.id.takeIf { index == 0 }, now())
         }
         dao.insertSets(added)
-        val reached = !card.goalCelebrated && card.plannedReps.isNotEmpty() &&
-            actual.size < card.plannedReps.size && actual.size + added.size >= card.plannedReps.size
-        if (reached) dao.put(card.copy(goalCelebrated = true, updatedAt = now()))
         remakeDraft(card, draft, actual + added)
-        val afterDays = if (date in days) days else days + date
-        val earned = badges(afterDays, total + added.size).filter { it.earned && it.key !in before }.map { it.key }
-        Completion(true, reached, earned)
+        true
     }
 
     suspend fun editSet(setId: String, reps: Int?) = write {

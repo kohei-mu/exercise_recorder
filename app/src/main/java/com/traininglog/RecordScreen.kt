@@ -1,6 +1,5 @@
 package com.traininglog
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -13,12 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
 @Composable
 fun RecordScreen(model: TrainingViewModel, history: History, settings: Settings, row: CardRecord) {
@@ -30,15 +26,6 @@ fun RecordScreen(model: TrainingViewModel, history: History, settings: Settings,
     var selectedSet by rememberSaveable(card.id) { mutableStateOf<String?>(null) }
     var saving by remember(card.id) { mutableStateOf(false) }
     var discardBulk by rememberSaveable(card.id) { mutableStateOf(false) }
-    var celebrate by remember(card.id) { mutableIntStateOf(0) }
-    var visibleCelebration by remember(card.id) { mutableStateOf(false) }
-    LaunchedEffect(celebrate) {
-        if (celebrate > 0) {
-            visibleCelebration = true
-            delay(1400)
-            visibleCelebration = false
-        }
-    }
     val canAdd = row.sets.size < 999
     val busy by model.busy.collectAsState()
     val editable = !saving && !busy
@@ -50,14 +37,9 @@ fun RecordScreen(model: TrainingViewModel, history: History, settings: Settings,
         saving = true
         model.run {
             try {
-                val outcome = complete(card.id, draft.id, bulk, discardBulk, row.sets.size)
-                if (outcome.saved) {
+                if (complete(card.id, draft.id, bulk, discardBulk, row.sets.size)) {
                     dialog = ""
                     if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (outcome.goal && settings.animations) celebrate++
-                    outcome.earned.forEach { key ->
-                        model.notifyBadge(badgeLabelResource(key))
-                    }
                 }
             } finally {
                 saving = false
@@ -79,10 +61,6 @@ fun RecordScreen(model: TrainingViewModel, history: History, settings: Settings,
                     Text(stringResource(R.string.extra_sets, row.sets.size - card.plannedReps.size))
                 }
                 if (card.plannedReps.isNotEmpty() && row.sets.size >= card.plannedReps.size) Text(stringResource(R.string.plan_achieved))
-                AnimatedVisibility(visibleCelebration) {
-                    Text(stringResource(R.string.plan_celebration), color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton({ dialog = "plan" }, enabled = editable) { Text(stringResource(R.string.edit_plan)) }
                     TextButton({

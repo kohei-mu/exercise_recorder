@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-data class Notice(val resource: Int, val args: List<Any> = emptyList(), val label: Int? = null)
+data class Notice(val resource: Int, val args: List<Any> = emptyList())
 
 class TrainingViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SettingsStore(application)
@@ -90,7 +90,6 @@ class TrainingViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun notify(resource: Int, vararg args: Any) { notices.trySend(Notice(resource, args.toList())) }
-    fun notifyBadge(label: Int) { notices.trySend(Notice(R.string.badge_earned, label = label)) }
     fun run(action: suspend TrainingRepository.() -> Unit) {
         if (ready.value && !busy.value) actions.trySend { repository.action() }
     }
